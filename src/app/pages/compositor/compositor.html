@@ -1,0 +1,288 @@
+<main class="builder">
+  <header class="introduction">
+    <div>
+      <span class="eyebrow">Hecho a tu manera</span>
+      <h1>Arma un detalle especial</h1>
+      <p>Elige lo que te gusta. Nosotros le damos forma contigo.</p>
+    </div>
+    <span class="draft-label">Crea tu combinación</span>
+  </header>
+
+  <nav class="steps" aria-label="Pasos de tu combinación">
+    <button
+      type="button"
+      [class.current]="step() === 1"
+      [attr.aria-current]="step() === 1 ? 'step' : null"
+      (click)="goToStep(1)"
+    >
+      <span>1</span> Tus productos
+    </button>
+    <span class="step-line" aria-hidden="true"></span>
+    <button
+      type="button"
+      [class.current]="step() === 2"
+      [attr.aria-current]="step() === 2 ? 'step' : null"
+      [disabled]="!selectedIds().length"
+      (click)="goToStep(2)"
+    >
+      <span>2</span> Tu empaque
+    </button>
+    <span class="step-line" aria-hidden="true"></span>
+    <button
+      type="button"
+      [class.current]="step() === 3"
+      [attr.aria-current]="step() === 3 ? 'step' : null"
+      [disabled]="!selectedIds().length || !selectedPackaging()"
+      (click)="goToStep(3)"
+    >
+      <span>3</span> Tu combinación
+    </button>
+  </nav>
+
+  <div class="builder-layout">
+    <section class="selection" aria-labelledby="selection-heading">
+      @if (step() === 1) {
+        <span class="eyebrow">Paso 1 de 3</span>
+        <h2 id="selection-heading">¿Qué quieres incluir?</h2>
+        <p class="support">Elige una miniatura y agrega el diseño. Puedes combinar varios del mismo producto y ajustar las cantidades en el resumen.</p>
+        <div
+          #productScroller
+          class="product-picker"
+          role="region"
+          aria-label="Productos disponibles para combinar"
+          tabindex="0"
+        >
+          <div class="product-grid">
+            @for (item of products(); track item.id) {
+              <div class="product-card">
+              <button
+                type="button"
+                class="choice"
+                [class.chosen]="!!selection(item)"
+                [attr.aria-pressed]="!!selection(item)"
+                (click)="toggleProduct(item.id)"
+              >
+                <span class="artboard" aria-hidden="true"
+                  ><app-combination-visual [option]="item" /><span class="choice-mark">{{
+                    !!selection(item) ? '✓' : '+'
+                  }}</span></span
+                >
+                <span class="choice-caption"
+                  ><strong>{{ item.name }}</strong
+                  ><span>{{ !!selection(item) ? 'Quitar' : 'Agregar' }}</span></span
+                >
+              </button>
+              @if ((item.images?.length ?? 0) > 1) {
+                <div class="thumbnails" role="group" [attr.aria-label]="'Fotos de ' + item.name">
+                  @for (photo of item.images; track photo.id; let i = $index) {
+                    <button type="button" [attr.aria-pressed]="item.imageUrl === photo.url"
+                      [attr.aria-label]="'Elegir foto ' + (i+1) + ' de ' + item.name"
+                      (click)="choosePhoto(item, photo.url)">
+                      <img loading="lazy" [src]="photoUrl(photo.url)" alt="" />
+                    </button>
+                  }
+                </div>
+              }
+              </div>
+            }
+          </div>
+          @if (loadingProducts()) {
+            <p role="status" class="picker-state">Cargando productos…</p>
+          }
+          @if (productsError()) {
+            <p role="alert" class="picker-state">{{ productsError() }}</p>
+            <button type="button" class="text-button" (click)="loadMoreProducts()">
+              Reintentar productos
+            </button>
+          }
+          @if (!products().length && !loadingProducts() && !productsError()) {
+            <p class="picker-state">
+              Aún no hay productos con fotografía individual publicados para combinar.
+            </p>
+          }
+          @if (moreProducts() && !productsError()) {
+            <div #loadMoreTrigger class="load-more">
+              <button
+                type="button"
+                class="text-button"
+                [disabled]="loadingProducts()"
+                (click)="loadMoreProducts()"
+              >
+                Ver más productos
+              </button>
+            </div>
+          }
+        </div>
+        <div class="step-actions">
+          <span>{{ totalUnits() }} unidades en tu combinación</span
+          ><button
+            type="button"
+            class="primary"
+            [disabled]="!selectedIds().length"
+            (click)="goToStep(2)"
+          >
+            Elegir empaque <span aria-hidden="true">→</span>
+          </button>
+        </div>
+      } @else if (step() === 2) {
+        <span class="eyebrow">Paso 2 de 3</span>
+        <h2 id="selection-heading">Dale una presentación especial</h2>
+        <p class="support">Elige el tipo de empaque y después el diseño que prefieras.</p>
+        <div class="packaging-types" role="group" aria-label="Tipo de empaque">
+          @for (type of packagingTypes; track type.id) {
+            <button
+              type="button"
+              [class.active]="packagingType() === type.id"
+              [attr.aria-pressed]="packagingType() === type.id"
+              (click)="changePackagingType(type.id)"
+            >
+              {{ type.name }}
+            </button>
+          }
+        </div>
+        <div class="packaging-grid">
+          @for (item of visiblePackaging(); track item.id) {
+            <button
+              type="button"
+              class="choice"
+              [class.chosen]="selectedPackagingId() === item.id"
+              [attr.aria-pressed]="selectedPackagingId() === item.id"
+              (click)="choosePackaging(item.id)"
+            >
+              <span class="artboard" aria-hidden="true"
+                ><app-combination-visual [option]="item" /><span class="choice-mark">{{
+                  selectedPackagingId() === item.id ? '✓' : '+'
+                }}</span></span
+              >
+              <span class="choice-caption"
+                ><strong>{{ item.name }}</strong
+                ><span>{{
+                  item.visualMode === 'icon' ? 'Presentación ilustrada' : 'Fotografía del empaque'
+                }}</span></span
+              >
+            </button>
+          }
+        </div>
+        @if (loadingPackaging()) {
+          <p role="status">Cargando empaques…</p>
+        }
+        @if (packagingError()) {
+          <p role="alert">{{ packagingError() }}</p>
+          <button type="button" class="text-button" (click)="loadMorePackaging()">
+            Reintentar empaques
+          </button>
+        }
+        @if (!packaging().length && !loadingPackaging() && !packagingError()) {
+          <p>No hay empaques publicados de este tipo.</p>
+        }
+        @if (morePackaging() && !packagingError()) {
+          <button
+            type="button"
+            class="text-button"
+            [disabled]="loadingPackaging()"
+            (click)="loadMorePackaging()"
+          >
+            Ver más empaques
+          </button>
+        }
+        <div class="step-actions">
+          <button type="button" class="text-button" (click)="goToStep(1)">← Productos</button
+          ><button
+            type="button"
+            class="primary"
+            [disabled]="!selectedPackaging()"
+            (click)="goToStep(3)"
+          >
+            Ver mi combinación →
+          </button>
+        </div>
+      } @else {
+        <span class="eyebrow">Paso 3 de 3</span>
+        <h2 id="selection-heading">Tu detalle empieza a tomar forma</h2>
+        <p class="support">Estos son los productos y el empaque que elegiste.</p>
+        <div class="review-products" aria-label="Productos elegidos">
+          @for (item of selectedProducts(); track item.key) {
+            <div class="review-product">
+              <div class="artboard" aria-hidden="true">
+                <app-combination-visual [option]="item" />
+              </div>
+              <strong>{{ item.label }} × {{ item.quantity }}</strong>
+            </div>
+          }
+        </div>
+        @if (selectedPackaging(); as pack) {
+          <div class="review-pack">
+            <div class="artboard" aria-hidden="true">
+              <app-combination-visual [option]="pack" />
+            </div>
+            <div>
+              <span class="eyebrow">Tu empaque</span>
+              <h3>{{ pack.name }}</h3>
+              <button type="button" class="text-button" (click)="goToStep(2)">
+                Cambiar empaque
+              </button>
+            </div>
+          </div>
+        }
+        <fieldset class="extras">
+          <legend>Detalles adicionales (opcional)</legend>
+          <label for="details">¿Qué más te gustaría incluir?</label>
+          <textarea id="details" rows="4" maxlength="500" #details
+            placeholder="Por ejemplo, dos camisetas talla M y una talla L con iniciales"
+            [value]="instructions()" (input)="instructions.set(details.value.slice(0, 500))"></textarea>
+          <small>{{ instructions().length }} / 500 caracteres</small>
+          <label for="reference">Imagen de referencia</label>
+          <small id="limits">Una imagen JPG, JPEG o PNG de hasta 5 MB y 16 megapíxeles. Evita incluir datos personales.</small>
+          <input id="reference" #picker type="file" accept=".jpg,.jpeg,.png" aria-describedby="limits"
+            [disabled]="processing()" (change)="attach(picker)" />
+          @if (processing()) { <small role="status">Preparando imagen…</small> }
+          @if (referenceError()) { <span role="alert">{{ referenceError() }}</span> }
+          @if (reference()) {
+            <img [src]="reference()" alt="Referencia de tu combinación" />
+            <button type="button" class="text-button" [disabled]="processing()" (click)="clearReference()">Quitar imagen</button>
+          }
+          <small>Estos detalles solo están disponibles en esta vista. Al recargar se perderán.</small>
+        </fieldset>
+        <div class="step-actions">
+          <button type="button" class="text-button" (click)="goToStep(1)">Editar productos</button
+          ><button type="button" class="primary" disabled>Continuar a cotización</button>
+        </div>
+        <p class="sample-note">El envío a cotización estará disponible en una siguiente etapa.</p>
+      }
+    </section>
+
+    <aside class="summary" aria-label="Resumen de tu selección">
+      <span class="eyebrow">Lo estás creando tú</span>
+      <h2>Tu combinación</h2>
+      <div class="summary-items" aria-live="polite">
+        @for (item of selectedProducts(); track item.key) {
+          <div class="summary-item">
+            <span class="mini-art" aria-hidden="true"
+              ><app-combination-visual [option]="item" /></span
+            ><span>{{ item.label }}
+              <span class="units">
+                <button type="button" [disabled]="item.quantity === 1" [attr.aria-label]="'Restar una unidad de ' + item.label" (click)="adjust(item.key, -1)">−</button>
+                {{ item.quantity }}
+                <button type="button" [disabled]="item.quantity === 99" [attr.aria-label]="'Sumar una unidad de ' + item.label" (click)="adjust(item.key, 1)">+</button>
+              </span>
+            </span
+            ><button
+              type="button"
+              class="remove"
+              [attr.aria-label]="'Quitar ' + item.label"
+              (click)="removeDesign(item.key)"
+            >
+              ×
+            </button>
+          </div>
+        } @empty {
+          <p class="empty-note">Empieza eligiendo un producto.<br />Puedes agregar más de uno.</p>
+        }
+      </div>
+      <div class="summary-package">
+        <span>Empaque</span><strong>{{ selectedPackaging()?.name || 'Aún por elegir' }}</strong>
+      </div>
+      <p class="summary-note">Una selección a tu gusto, paso a paso.</p>
+    </aside>
+  </div>
+</main>

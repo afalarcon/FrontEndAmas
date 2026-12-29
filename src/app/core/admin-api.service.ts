@@ -167,7 +167,7 @@ export class AdminApiService {
 
   inventoryItems() {
     return this.http
-      .get<ApiResponse<InventoryItem[]>>(`${API_BASE_URL}/inventory/items`)
+      .get<ApiResponse<InventoryItem[]>>(`${API_BASE_URL}/inventory/items`, { headers: this.headers() })
       .pipe(
         map((response) => this.unwrap(response)),
         catchError((error) => this.handleApiError(error, 'No fue posible cargar inventario.')),
@@ -219,7 +219,7 @@ export class AdminApiService {
 
   inventoryMovements(itemId: string) {
     return this.http
-      .get<ApiResponse<InventoryMovement[]>>(`${API_BASE_URL}/inventory/items/${itemId}/movements`)
+      .get<ApiResponse<InventoryMovement[]>>(`${API_BASE_URL}/inventory/items/${itemId}/movements`, { headers: this.headers() })
       .pipe(
         map((response) => this.unwrap(response)),
         catchError((error) => this.handleApiError(error, 'No fue posible cargar el Kardex.')),
@@ -570,10 +570,17 @@ export class AdminApiService {
         );
       }
 
-      if (error.status === 401 || error.status === 403) {
-        this.auth.logout();
+      if (error.status === 409) {
+        return throwError(() => new Error('El inventario cambió. Actualiza la información antes de volver a intentar.'));
+      }
+
+      if (error.status === 403) {
+        return throwError(() => new Error('No tienes permisos para esta acción.'));
+      }
+
+      if (error.status === 401) {
         return throwError(
-          () => new Error('Tu sesión venció o no tiene permisos para esta acción. Ingresa nuevamente.'),
+          () => new Error('Tu sesión venció. Ingresa nuevamente.'),
         );
       }
 

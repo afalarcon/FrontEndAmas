@@ -8,13 +8,14 @@
 }
 
 .adminShell.sidebarCollapsed {
-  grid-template-columns: 88px minmax(0, 1fr);
+  grid-template-columns: 180px minmax(0, 1fr);
 }
 
 .adminSidebar {
   position: sticky;
   top: 0;
   height: 100vh;
+  overflow-y: auto;
   padding: 24px 18px;
   background: #421225;
   color: #fff7f2;
@@ -72,18 +73,8 @@
   background: rgba(255,255,255,.13);
 }
 
-.sidebarCollapsed .brandMark,
-.sidebarCollapsed .sidebarHeader p,
-.sidebarCollapsed .sidebarNav span {
+.mobileMenuToggle {
   display: none;
-}
-
-.sidebarCollapsed .sidebarHeader {
-  justify-content: center;
-}
-
-.sidebarCollapsed .sidebarNav button {
-  text-align: center;
 }
 
 .iconButton {
@@ -96,6 +87,7 @@
 }
 
 .adminMain {
+  min-width: 0;
   padding: 28px;
 }
 
@@ -203,6 +195,12 @@ td small,
   background: #ffe6ec;
 }
 
+.dashboardTimestamp {
+  margin: 0 0 14px;
+  color: #654957;
+  font-size: .85rem;
+}
+
 .metricsGrid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -273,6 +271,7 @@ td small,
 }
 
 .tableWrap {
+  max-width: 100%;
   overflow-x: auto;
 }
 
@@ -1286,26 +1285,45 @@ td small {
   }
 
   .adminSidebar {
-    position: static;
+    position: sticky;
+    z-index: 50;
     height: auto;
+    max-height: 100dvh;
+    padding: 12px 20px;
   }
+
+  .sidebarHeader { align-items: center; margin-bottom: 0; }
+  .sidebarHeader p { margin-top: 3px; font-size: .85rem; }
+  .desktopMenuToggle { display: none; }
+  .mobileMenuToggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 0;
+    border-radius: 8px;
+    color: #7b1634;
+    background: #ffd7e5;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .sidebarNav { display: none; padding-top: 12px; gap: 2px; }
+  .sidebarNav.mobileOpen { display: grid; }
 
   .metricsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .sidebarCollapsed .brandMark,
-  .sidebarCollapsed .sidebarHeader p,
-  .sidebarCollapsed .sidebarNav span {
-    display: initial;
-  }
 }
 
 @media (max-width: 640px) {
-  .adminMain,
-  .adminSidebar {
-    padding: 20px;
-  }
+  .adminMain { padding: 16px; }
+  .workPanel { padding: 16px; min-width: 0; }
+  .adminHeader h1 { font-size: clamp(1.65rem, 7vw, 2.2rem); }
+  .modalBackdrop { padding: 12px; }
+  .modalPanel { max-height: calc(100dvh - 24px); padding: 16px; }
 
   .adminHeader,
   .panelHeader {
@@ -1351,3 +1369,40 @@ td small {
     width: 100%;
   }
 }
+
+/* Inventory overview */
+.inventoryDashboard { color: #34252b; }
+.overviewIntro { display: flex; align-items: end; justify-content: space-between; gap: 20px; margin: 8px 0 24px; }
+.overviewEyebrow, .sectionKicker { color: #9b6576; font-size: .68rem; font-weight: 900; letter-spacing: .14em; }
+.overviewIntro h2 { margin: 8px 0 5px; font-size: clamp(1.7rem, 2.5vw, 2.35rem); letter-spacing: -.045em; color: #3c1a28; }
+.overviewIntro p, .insightHeading p, .attentionHeader p { margin: 0; color: #806c75; font-size: .88rem; line-height: 1.5; }
+.lastUpdated { flex: none; color: #796873; font-size: .76rem; font-weight: 700; }
+.liveDot { display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: #58a788; }
+.overviewMetrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.overviewMetric, .insightPanel, .attentionSection { background: #fff; border: 1px solid #eee5e8; border-radius: 16px; box-shadow: 0 5px 22px rgba(73, 36, 50, .035); }
+.overviewMetric { position: relative; min-height: 148px; padding: 19px; display: flex; flex-direction: column; align-items: flex-start; }
+.overviewMetric > span:not(.metricIcon) { padding-right: 32px; color: #76616b; font-size: .78rem; font-weight: 700; }
+.overviewMetric > strong { margin-top: 14px; font-size: 2rem; line-height: 1; letter-spacing: -.04em; color: #3b1d29; }
+.overviewMetric > small { margin-top: 9px; color: #927f87; font-size: .72rem; }
+.metricIcon { position: absolute; top: 16px; right: 16px; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; color: #873954; background: #f8edf1; font-size: 1.1rem; font-weight: 900; }
+.metricOut .metricIcon { color: #bd5261; background: #fff0f0; }.metricLow .metricIcon { color: #a77a26; background: #fbf4df; }.metricInvoice .metricIcon { color: #7065a3; background: #f1effa; }.metricProducts .metricIcon { color: #568779; background: #edf7f2; }
+.overviewMetric button { padding: 0; margin-top: 10px; border: 0; color: #8a3552; background: none; font: inherit; font-size: .73rem; font-weight: 800; cursor: pointer; }
+.overviewInsights { display: grid; grid-template-columns: 1.05fr 1fr; gap: 16px; margin-bottom: 18px; }
+.insightPanel, .attentionSection { min-width: 0; padding: 24px; }
+.insightHeading, .attentionHeader { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.insightHeading h3, .attentionHeader h3 { margin: 6px 0; color: #402432; font-size: 1.16rem; letter-spacing: -.025em; }
+.panelGlyph { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 1px solid #f0e8eb; border-radius: 12px; color: #9e7382; }
+.healthContent { display: flex; align-items: center; justify-content: space-around; gap: 25px; padding: 24px 0 4px; }
+.healthDonut { width: 146px; height: 146px; flex: none; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(#73ae94 0 var(--healthy-percent), #e9bd64 var(--healthy-percent) var(--nonempty-percent), #d87980 var(--nonempty-percent) 100%); }
+.healthDonut > div { width: 112px; height: 112px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: white; }
+.healthDonut strong { color: #3d2730; font-size: 1.8rem; letter-spacing: -.04em; }.healthDonut strong small { font-size: .95rem; }.healthDonut div > span { color: #8e7a83; font-size: .66rem; }
+.healthLegend { min-width: 160px; flex: 1; max-width: 230px; display: grid; gap: 15px; }.healthLegend > div { display: grid; grid-template-columns: 9px 1fr auto; gap: 9px; align-items: center; color: #786873; font-size: .76rem; }.healthLegend strong { color: #49313b; font-size: .85rem; }
+.legendDot { width: 8px; height: 8px; border-radius: 50%; }.legendDot.healthy { background: #73ae94; }.legendDot.low { background: #e9bd64; }.legendDot.out { background: #d87980; }
+.typeBreakdown { display: grid; gap: 17px; padding-top: 24px; }.typeRow > div:first-child { display: flex; justify-content: space-between; gap: 10px; color: #67515c; font-size: .8rem; }.typeRow strong { color: #4b2b38; }.typeRow strong small { font-weight: 500; color: #9a8790; }.typeTrack { height: 7px; margin-top: 8px; overflow: hidden; background: #f4eef0; border-radius: 99px; }.typeTrack > span { display: block; height: 100%; border-radius: inherit; background: #a75f79; }.typeRow:nth-child(2) .typeTrack > span { background: #dfad7b; }.typeRow:nth-child(3) .typeTrack > span { background: #96b5aa; }.typeRow:nth-child(4) .typeTrack > span { background: #a39abb; }
+.overviewLink { flex: none; padding: 10px 14px; border: 1px solid #ead9df; border-radius: 9px; background: #fff; color: #81344f; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.alertFilters { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 16px; }.alertFilters button { padding: 8px 11px; border: 1px solid #eee5e8; border-radius: 8px; background: white; color: #796773; font: inherit; font-size: .74rem; font-weight: 700; cursor: pointer; }.alertFilters button.selected { background: #f9edf1; border-color: #e8cad5; color: #802f4d; }.alertFilters button span { margin-left: 5px; font-weight: 900; }
+.alertCards { display: grid; grid-template-columns: repeat(auto-fit, minmax(205px, 1fr)); gap: 12px; }.alertCard { min-width: 0; padding: 16px; border: 1px solid #f0e7ea; border-radius: 12px; background: #fff; }.alertCardTop { display: flex; align-items: center; justify-content: space-between; gap: 8px; }.itemMonogram { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; color: #9a6076; background: #f8eef2; font-weight: 900; }.alertBadge { padding: 5px 8px; border-radius: 99px; color: #946c22; background: #fbf4e5; font-size: .65rem; font-weight: 800; white-space: nowrap; }.alertBadge.isOut { color: #a84a56; background: #fceeee; }.alertBadge span { font-size: .5rem; }.alertCard h4 { margin: 15px 0 4px; color: #412b35; overflow-wrap: anywhere; font-size: .93rem; }.itemSku { margin: 0; color: #a18e97; font-size: .72rem; }.stockValues { display: flex; justify-content: space-between; gap: 10px; margin: 18px 0; }.stockValues div { display: grid; gap: 5px; }.stockValues div:last-child { text-align: right; }.stockValues span { color: #9a8790; font-size: .68rem; }.stockValues strong { color: #49313d; font-size: .96rem; }.stockValues small { font-size: .7rem; font-weight: 500; }.itemAction { width: 100%; padding: 10px 0 0; display: flex; justify-content: space-between; border: 0; border-top: 1px solid #f2ebed; color: #873850; background: none; font: inherit; font-size: .74rem; font-weight: 800; cursor: pointer; text-align: left; }
+.dashboardEmpty { color: #8a7780; font-size: .85rem; line-height: 1.5; }.alertEmpty { grid-column: 1 / -1; padding: 18px; background: #fbf8f9; border-radius: 10px; }.moreAlerts { margin: 16px 0 0; color: #806f77; font-size: .76rem; }.moreAlerts button { border: 0; padding: 0; color: #873850; background: none; font: inherit; font-weight: 800; cursor: pointer; }
+.inventoryDashboard button:focus-visible { outline: 3px solid #9a4968; outline-offset: 3px; }
+@media (max-width: 900px) { .overviewInsights { grid-template-columns: 1fr; } }
+@media (max-width: 640px) { .overviewIntro, .attentionHeader { align-items: flex-start; flex-direction: column; }.overviewMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }.overviewMetric { padding: 15px; min-height: 138px; }.overviewMetric > span:not(.metricIcon) { padding-right: 27px; }.metricIcon { width: 29px; height: 29px; top: 13px; right: 12px; }.insightPanel, .attentionSection { padding: 18px; }.healthContent { flex-wrap: wrap; justify-content: flex-start; }.alertCards { grid-template-columns: 1fr; } }

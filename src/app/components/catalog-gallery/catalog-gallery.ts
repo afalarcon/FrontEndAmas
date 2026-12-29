@@ -36,8 +36,8 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
   private readonly failedImageIds = new Set<string>();
   private readonly loadedImageIds = new Set<string>();
   private static readonly RotationIntervalMs = 1800;
-  private static readonly InitialProductLimit = 8;
-  private static readonly ProductBatchSize = 8;
+  private static readonly InitialProductLimit = 4;
+  private static readonly ProductBatchSize = 4;
   readonly activeImageIndexes = new Map<string, number>();
   visibleProductLimit = CatalogGallery.InitialProductLimit;
   private hoverTimerId: number | null = null;
@@ -71,7 +71,9 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
       return 'Todos los productos';
     }
 
-    return this.categories.find((category) => category.slug === this.selectedSlug)?.name ?? 'Categoria';
+    return (
+      this.categories.find((category) => category.slug === this.selectedSlug)?.name ?? 'Categoria'
+    );
   }
 
   get selectedCategoryId(): string | null {
@@ -89,9 +91,10 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
       return productsWithImages;
     }
 
-    return productsWithImages.filter((product) =>
-      product.categoryId === this.selectedCategoryId ||
-      product.categories.some((category) => category.categorySlug === this.selectedSlug),
+    return productsWithImages.filter(
+      (product) =>
+        product.categoryId === this.selectedCategoryId ||
+        product.categories.some((category) => category.categorySlug === this.selectedSlug),
     );
   }
 
@@ -164,7 +167,10 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
     }
 
     this.stopImageRotation();
-    this.hoverTimerId = window.setInterval(() => this.nextImage(product), CatalogGallery.RotationIntervalMs);
+    this.hoverTimerId = window.setInterval(
+      () => this.nextImage(product),
+      CatalogGallery.RotationIntervalMs,
+    );
   }
 
   stopImageRotation(product?: CatalogProduct): void {
@@ -273,11 +279,11 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
   }
 
   imageLoadingMode(index: number): 'eager' | 'lazy' {
-    return index < 4 ? 'eager' : 'lazy';
+    return index === 0 ? 'eager' : 'lazy';
   }
 
   imageFetchPriority(index: number): 'high' | 'auto' {
-    return index < 4 ? 'high' : 'auto';
+    return index === 0 ? 'high' : 'auto';
   }
 
   loadMoreProducts(): void {
@@ -314,7 +320,10 @@ export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {
           this.products = products;
           this.resetVisibleProducts();
 
-          if (this.categorySlug && !categories.some((category) => category.slug === this.categorySlug)) {
+          if (
+            this.categorySlug &&
+            !categories.some((category) => category.slug === this.categorySlug)
+          ) {
             this.errorMessage = 'Esta categoria aun no tiene productos publicados.';
           }
 

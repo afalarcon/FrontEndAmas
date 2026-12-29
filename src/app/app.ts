@@ -23,6 +23,6 @@ export class App {
   }
 
   private setAdminRoute(url: string): void {
-    this.isAdminRoute.set(url.startsWith('/admin'));
+    this.isAdminRoute.set(/^\/configuration(?:[/?#]|$)/.test(url));
   }
 }
