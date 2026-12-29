@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AdminCombinations } from './admin-combinations';
 import { AdminOrders } from './admin-orders';
@@ -65,6 +65,7 @@ const INVENTORY_SECTION_KEY = 'amas_admin_inventory_section';
   selector: 'app-admin-dashboard',
   imports: [CommonModule, FormsModule, AdminCombinations, AdminOrders],
   templateUrl: './admin-dashboard.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-dashboard.css',
 })
 export class AdminDashboard implements OnDestroy, OnInit {

@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { AdminOrders } from './admin-orders';
@@ -12,7 +12,7 @@ describe('Gestión de pedidos', () => {
     previousToken=localStorage.getItem('amas_admin_token'); previousExpiry=localStorage.getItem('amas_admin_expires_at');
     localStorage.setItem('amas_admin_token','e30.' + btoa(JSON.stringify({permission:['admin.full_access']})).replace(/=/g,'') + '.test');
     localStorage.setItem('amas_admin_expires_at',new Date(Date.now()+60000).toISOString());
-    await TestBed.configureTestingModule({imports:[AdminOrders],providers:[provideZonelessChangeDetection(),provideHttpClient(),provideHttpClientTesting(),provideRouter([])]}).compileComponents();
+    await TestBed.configureTestingModule({imports:[AdminOrders],providers:[provideZonelessChangeDetection(),provideHttpClient(withXhr()),provideHttpClientTesting(),provideRouter([])]}).compileComponents();
   });
   afterEach(() => { TestBed.inject(HttpTestingController).verify({ignoreCancelled:true}); TestBed.inject(AuthService).ngOnDestroy();
     if(previousToken===null)localStorage.removeItem('amas_admin_token');else localStorage.setItem('amas_admin_token',previousToken);

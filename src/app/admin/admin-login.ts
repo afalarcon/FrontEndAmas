@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { timeout, TimeoutError } from 'rxjs';
@@ -8,6 +8,7 @@ import { AuthService } from '../core/auth.service';
   selector: 'app-admin-login',
   imports: [FormsModule],
   templateUrl: './admin-login.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-login.css',
 })
 export class AdminLogin {

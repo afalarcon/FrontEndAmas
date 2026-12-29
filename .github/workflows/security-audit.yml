@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version: '22'
+          node-version-file: .nvmrc
       - name: Audit npm dependencies
         run: npm audit --package-lock-only --ignore-scripts --audit-level=high --json > npm-audit.json
       - name: Save audit report

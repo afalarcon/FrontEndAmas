@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   CombinationOption,
   PACKAGING_ICONS,
@@ -24,6 +24,7 @@ import {
       <span class="missing">Imagen no disponible</span>
     }
   `,
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './combination-visual.css',
 })
 export class CombinationVisual {

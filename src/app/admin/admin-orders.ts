@@ -1,6 +1,6 @@
 import { CommonModule } from '@angular/common';
 import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
-import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output } from '@angular/core';
+import { ChangeDetectorRef, Component, EventEmitter, Input, OnInit, Output, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, map } from 'rxjs';
 import { SearchableSelect, SearchableOption } from '../components/searchable-select/searchable-select';
@@ -18,7 +18,8 @@ interface Draft { id: string; expectedUpdatedAt: string | null; customerId: stri
 type ConfirmationAction = { kind: 'discard' } | { kind: 'close-detail' } | { kind: 'close-customer' } | { kind: 'status'; order: Order; status: Status; restoreStock: boolean | null };
 interface Confirmation { title: string; message: string; confirmLabel: string; destructive: boolean; action: ConfirmationAction; }
 
-@Component({ selector: 'app-admin-orders', imports: [CommonModule, FormsModule, SearchableSelect], templateUrl: './admin-orders.html', styleUrl: './admin-orders.css' })
+@Component({ selector: 'app-admin-orders', imports: [CommonModule, FormsModule, SearchableSelect], templateUrl: './admin-orders.html', changeDetection: ChangeDetectionStrategy.Eager,
+ styleUrl: './admin-orders.css' })
 export class AdminOrders implements OnInit {
   @Input() users: AdminUser[] = [];
   @Output() inventoryChanged = new EventEmitter<void>();

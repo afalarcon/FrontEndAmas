@@ -8,6 +8,7 @@ import {
   computed,
   inject,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
@@ -27,6 +28,7 @@ type Selection = CombinationOption & { key: string; label: string; quantity: num
   selector: 'app-compositor',
   imports: [CombinationVisual],
   templateUrl: './compositor.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './compositor.css',
 })
 export class Compositor implements OnInit, OnDestroy {

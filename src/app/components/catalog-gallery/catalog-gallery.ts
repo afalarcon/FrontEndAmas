@@ -11,6 +11,7 @@ import {
   OnInit,
   ViewChild,
   inject,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -23,6 +24,7 @@ import { whatsappUrl } from '../../core/contact.config';
   selector: 'app-catalog-gallery',
   imports: [CommonModule, FormsModule],
   templateUrl: './catalog-gallery.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './catalog-gallery.css',
 })
 export class CatalogGallery implements OnInit, AfterViewChecked, OnDestroy {

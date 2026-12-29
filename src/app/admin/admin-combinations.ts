@@ -7,6 +7,7 @@ import {
   inject,
   input,
   signal,
+  ChangeDetectionStrategy
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -30,6 +31,7 @@ import { SearchableSelect } from '../components/searchable-select/searchable-sel
   selector: 'app-admin-combinations',
   imports: [FormsModule, CombinationVisual, SearchableSelect],
   templateUrl: './admin-combinations.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-combinations.css',
 })
 export class AdminCombinations implements OnInit, OnDestroy {

@@ -1,4 +1,4 @@
-import { Component, ElementRef, forwardRef, Input, OnChanges, ViewChild } from '@angular/core';
+import { Component, ElementRef, forwardRef, Input, OnChanges, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 
 export interface SearchableOption {
@@ -16,6 +16,7 @@ function normalize(text: string): string {
   host: { '[attr.id]': 'null' },
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => SearchableSelect), multi: true }],
   templateUrl: './searchable-select.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './searchable-select.css',
 })
 export class SearchableSelect implements ControlValueAccessor, OnChanges {

@@ -1,5 +1,5 @@
 import { provideZonelessChangeDetection } from '@angular/core';
-import { HttpClient, provideHttpClient } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { AdminApiService } from './admin-api.service';
@@ -10,7 +10,7 @@ describe('Inventory API authorization', () => {
   let http: HttpTestingController;
   beforeEach(() => {
     TestBed.configureTestingModule({ providers: [
-      provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(),
+      provideZonelessChangeDetection(), provideHttpClient(withXhr()), provideHttpClientTesting(),
       { provide: AuthService, useValue: { token: () => 'test-token' } },
     ] });
     api = TestBed.inject(AdminApiService);

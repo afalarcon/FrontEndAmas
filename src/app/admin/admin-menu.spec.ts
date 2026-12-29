@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideZonelessChangeDetection } from '@angular/core';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { AdminDashboard } from './admin-dashboard';
@@ -15,7 +15,7 @@ describe('Administrative menu', () => {
     localStorage.setItem('amas_admin_expires_at', new Date(Date.now() + 60000).toISOString());
     await TestBed.configureTestingModule({
       imports: [AdminDashboard],
-      providers: [provideZonelessChangeDetection(), provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideZonelessChangeDetection(), provideHttpClient(withXhr()), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
   });
   afterEach(() => {

@@ -1,6 +1,6 @@
 import { provideZonelessChangeDetection } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors, withXhr } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
 import { API_BASE_URL } from './api.config';
@@ -16,7 +16,7 @@ describe('session response interceptor', () => {
     logout = jasmine.createSpy('logout');
     TestBed.configureTestingModule({ providers: [
       provideZonelessChangeDetection(),
-      provideHttpClient(withInterceptors([sessionResponseInterceptor])),
+      provideHttpClient(withXhr(), withInterceptors([sessionResponseInterceptor])),
       provideHttpClientTesting(),
       { provide: AuthService, useValue: { logoutIfTokenMatches: (sent: string) => {
         if (token === sent) logout();
