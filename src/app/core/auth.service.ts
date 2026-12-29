@@ -54,8 +54,12 @@ export class AuthService implements OnDestroy {
       this.clearExpiryTimer();
       this.tokenState.set(null);
       this.expiresAt = 0;
-      localStorage.removeItem(TOKEN_KEY);
-      localStorage.removeItem(EXPIRES_KEY);
+      // Another tab may be in the middle of writing the two session fields.
+      // Deny access while the pair is incomplete, but do not erase its write.
+      if (token && Number.isFinite(deadline) && deadline <= Date.now()) {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(EXPIRES_KEY);
+      }
       if (previousToken) this.leaveAdmin();
       return;
     }

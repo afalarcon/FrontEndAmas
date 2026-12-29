@@ -66,6 +66,33 @@ describe('AuthService session lifecycle', () => {
     expect(service.token()).toBeNull();
     expect(navigate).toHaveBeenCalledOnceWith(['/configuration/login']);
   });
+  it('preserves a token while another tab is still writing its expiration', () => {
+    service.ngOnDestroy();
+    localStorage.removeItem(tokenKey);
+    localStorage.removeItem(expiryKey);
+    service = new AuthService({} as HttpClient, { url: '/configuration/login', navigate } as unknown as Router);
+    localStorage.setItem(tokenKey, 'new-token');
+    storageEvent(tokenKey);
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(localStorage.getItem(tokenKey)).toBe('new-token');
+    localStorage.setItem(expiryKey, new Date(start + 4000).toISOString());
+    storageEvent(expiryKey);
+    expect(service.token()).toBe('new-token');
+  });
+
+  it('preserves an expiration while another tab is still writing its token', () => {
+    service.ngOnDestroy();
+    localStorage.removeItem(tokenKey);
+    localStorage.removeItem(expiryKey);
+    service = new AuthService({} as HttpClient, { url: '/configuration/login', navigate } as unknown as Router);
+    localStorage.setItem(expiryKey, new Date(start + 4000).toISOString());
+    storageEvent(expiryKey);
+    expect(service.isAuthenticated()).toBeFalse();
+    expect(localStorage.getItem(expiryKey)).not.toBeNull();
+    localStorage.setItem(tokenKey, 'new-token');
+    storageEvent(tokenKey);
+    expect(service.token()).toBe('new-token');
+  });
   it('handles localStorage.clear from another tab', () => {
     localStorage.removeItem(tokenKey);
     localStorage.removeItem(expiryKey);
