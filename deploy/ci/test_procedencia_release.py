@@ -31,11 +31,11 @@ class ReleaseProvenanceTests(unittest.TestCase):
                        'path': '.github/workflows/' + self.kind + '-ci.yml',
                        'status': 'completed', 'conclusion': 'success', 'run_attempt': 1}
 
-    def check(self, record, main_sha):
+    def check(self, record, main_sha, ref='refs/heads/main'):
         (self.directory / 'run-input.json').write_text(json.dumps(record))
         (self.directory / 'main-sha').write_text(main_sha + '\n')
         env = dict(os.environ, GH_TOKEN='test-only', REQUESTED_RUN='123', REQUESTED_SHA=self.sha,
-                   GITHUB_REPOSITORY='owner/repo', RUNNER_TEMP=str(self.directory),
+                   GITHUB_REPOSITORY='owner/repo', GITHUB_REF=ref, RUNNER_TEMP=str(self.directory),
                    GITHUB_OUTPUT=str(self.directory / 'output'), RUN_FILE=str(self.directory / 'run-input.json'),
                    MAIN_FILE=str(self.directory / 'main-sha'), PATH=str(self.directory) + os.pathsep + os.environ['PATH'])
         return subprocess.run(['bash', '-c', self.shell], env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE).returncode
@@ -44,6 +44,7 @@ class ReleaseProvenanceTests(unittest.TestCase):
         self.assertEqual(self.check(self.record, self.sha), 0)
 
     def test_rejects_stale_and_untrusted_runs(self):
+        self.assertNotEqual(self.check(self.record, self.sha, ref='refs/heads/staging'), 0)
         self.assertNotEqual(self.check(self.record, 'b' * 40), 0)
         for field, value in (('event', 'pull_request'), ('head_branch', 'staging'),
                              ('conclusion', 'failure'), ('status', 'in_progress'),
