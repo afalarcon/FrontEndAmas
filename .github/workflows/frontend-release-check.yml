@@ -59,6 +59,16 @@ jobs:
         env:
           REQUESTED_SHA: ${{ inputs.source_sha }}
         run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-image" "$REQUESTED_SHA"
+      - name: Inspect Docker archive before loading
+        shell: bash
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/amas-image"
+          python3 deploy/ci/verificar_archivo_docker.py "$dir/image.tar.gz" \
+            --service amas-front --source-sha "$REQUESTED_SHA" \
+            --archive-sha "$(cut -d ' ' -f 1 "$dir/image.tar.gz.sha256")" --image-id "$(cat "$dir/image-id.txt")"
       - name: Verify image integrity and architecture
         shell: bash
         env:
