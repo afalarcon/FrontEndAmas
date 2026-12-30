@@ -79,7 +79,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Test package verifier
-        run: python3 -m unittest discover -s deploy/ci -p 'test_verificar_imagen.py'
+        run: python3 -m unittest discover -s deploy/ci -p 'test_*.py'
       - name: Download image from this CI attempt
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
