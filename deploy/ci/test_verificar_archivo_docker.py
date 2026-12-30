@@ -86,6 +86,12 @@ class DockerArchiveTests(unittest.TestCase):
                 self.extra = [info]
                 with self.assertRaises(InvalidImageArchive): self.validate(self.write())
 
+    def test_rejects_equivalent_directory_names(self):
+        first = tarfile.TarInfo('blobs'); first.type = tarfile.DIRTYPE
+        second = tarfile.TarInfo('blobs/'); second.type = tarfile.DIRTYPE
+        self.extra = [first, second]
+        with self.assertRaises(InvalidImageArchive): self.validate(self.write())
+
 
 if __name__ == '__main__':
     unittest.main()

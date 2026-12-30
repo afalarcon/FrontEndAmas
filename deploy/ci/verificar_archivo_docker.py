@@ -58,12 +58,14 @@ def verify(path, *, service, source_sha, expected_archive_sha, expected_image_id
                 entries = {}
                 total = 0
                 for member in archive:
-                    parts = PurePosixPath(member.name).parts
+                    normalized = PurePosixPath(member.name)
+                    parts = normalized.parts
+                    name = normalized.as_posix()
                     if (not parts or member.name.startswith('/') or '..' in parts or '.' in parts or
-                            PurePosixPath(member.name).as_posix() != member.name.rstrip('/') or
-                            member.name in entries or not (member.isdir() or member.isfile())):
+                            (member.name != name and not (member.isdir() and member.name == name + '/')) or name in entries or
+                            not (member.isdir() or member.isfile())):
                         fail('Entrada de imagen insegura o duplicada')
-                    entries[member.name] = member
+                    entries[name] = member
                     total += member.size
                     if len(entries) > 10000 or total > 4 * 1024 * 1024 * 1024:
                         fail('Imagen descomprimida excede límites de inspección')
