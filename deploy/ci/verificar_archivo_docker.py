@@ -84,10 +84,10 @@ def verify(path, *, service, source_sha, expected_archive_sha, expected_image_id
 
                 manifest = read_json('manifest.json')
                 index = read_json('index.json')
-                repositories = read_json('repositories')
+                repositories = read_json('repositories') if 'repositories' in entries else None
                 if not isinstance(manifest, list) or len(manifest) != 1 or manifest[0].get('RepoTags') != [full_tag]:
                     fail('La imagen contiene etiquetas no autorizadas')
-                if set(repositories) != {repository} or set(repositories[repository]) != {tag}:
+                if repositories is not None and (set(repositories) != {repository} or set(repositories[repository]) != {tag}):
                     fail('El inventario de etiquetas no coincide')
                 if index.get('schemaVersion') != 2:
                     fail('Versión de índice inválida')
@@ -96,7 +96,7 @@ def verify(path, *, service, source_sha, expected_archive_sha, expected_image_id
                     fail('Índice de imagen no permitido')
                 desc = descriptors[0]
                 annotations = desc.get('annotations', {})
-                if (desc.get('mediaType') != 'application/vnd.oci.image.manifest.v1+json' or
+                if (desc.get('mediaType') not in ('application/vnd.oci.image.manifest.v1+json', 'application/vnd.oci.image.index.v1+json') or
                         annotations.get('org.opencontainers.image.ref.name') != tag or
                         annotations.get('io.containerd.image.name') not in (full_tag, 'docker.io/library/' + full_tag)):
                     fail('Referencia OCI no autorizada')
@@ -107,13 +107,51 @@ def verify(path, *, service, source_sha, expected_archive_sha, expected_image_id
                 if hashlib.sha256(oci_bytes).hexdigest() != descriptor_digest[7:] or desc.get('size') != len(oci_bytes):
                     fail('Descriptor OCI alterado')
                 oci = json.loads(oci_bytes, object_pairs_hook=json_object)
-                if oci.get('schemaVersion') != 2 or oci.get('config', {}).get('digest') != expected_image_id:
+                if oci.get('schemaVersion') != 2:
+                    fail('Manifiesto OCI inválido')
+                if desc.get('mediaType') == 'application/vnd.oci.image.index.v1+json':
+                    if descriptor_digest != expected_image_id:
+                        fail('ID de índice de imagen incorrecto')
+                    nested = oci.get('manifests')
+                    if not isinstance(nested, list) or not 1 <= len(nested) <= 2:
+                        fail('Plataformas OCI no permitidas')
+                    images = [item for item in nested if item.get('platform') == {'architecture': 'amd64', 'os': 'linux'}]
+                    if len(images) != 1:
+                        fail('Plataforma de imagen incorrecta')
+                    image_desc = images[0]
+                    image_digest = image_desc.get('digest', '')
+                    if not re.fullmatch(r'sha256:[0-9a-f]{64}', image_digest):
+                        fail('Descriptor de plataforma inválido')
+                    for item in nested:
+                        if item.get('mediaType') != 'application/vnd.oci.image.manifest.v1+json':
+                            fail('Tipo de manifiesto anidado inválido')
+                        annotation = item.get('annotations', {})
+                        if 'io.containerd.image.name' in annotation or 'org.opencontainers.image.ref.name' in annotation:
+                            fail('Etiqueta anidada no permitida')
+                        if item is not image_desc and (item.get('platform') != {'architecture': 'unknown', 'os': 'unknown'} or
+                                annotation.get('vnd.docker.reference.type') != 'attestation-manifest' or
+                                annotation.get('vnd.docker.reference.digest') != image_digest):
+                            fail('Referencia de atestación inválida')
+                        nested_digest = item.get('digest', '')
+                        if not re.fullmatch(r'sha256:[0-9a-f]{64}', nested_digest):
+                            fail('Descriptor anidado inválido')
+                        nested_bytes = read_file('blobs/sha256/' + nested_digest[7:])
+                        if hashlib.sha256(nested_bytes).hexdigest() != nested_digest[7:] or item.get('size') != len(nested_bytes):
+                            fail('Manifiesto anidado alterado')
+                        if item is image_desc:
+                            oci = json.loads(nested_bytes, object_pairs_hook=json_object)
+                    if oci.get('schemaVersion') != 2:
+                        fail('Manifiesto de plataforma inválido')
+                config_digest = oci.get('config', {}).get('digest', '')
+                if not re.fullmatch(r'sha256:[0-9a-f]{64}', config_digest):
+                    fail('ID de imagen OCI incorrecto')
+                if desc.get('mediaType') == 'application/vnd.oci.image.manifest.v1+json' and config_digest != expected_image_id:
                     fail('ID de imagen OCI incorrecto')
                 config_path = manifest[0].get('Config')
-                if config_path != 'blobs/sha256/' + expected_image_id[7:]:
+                if config_path != 'blobs/sha256/' + config_digest[7:]:
                     fail('Configuración de imagen no coincide')
                 config_bytes = read_file(config_path)
-                if (hashlib.sha256(config_bytes).hexdigest() != expected_image_id[7:] or
+                if (hashlib.sha256(config_bytes).hexdigest() != config_digest[7:] or
                         oci.get('config', {}).get('size') != len(config_bytes)):
                     fail('Configuración de imagen alterada')
                 config = json.loads(config_bytes, object_pairs_hook=json_object)
