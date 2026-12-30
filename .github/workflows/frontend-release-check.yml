@@ -40,6 +40,11 @@ jobs:
             (.run_attempt | type == "number" and . >= 1 and floor == .)' "$RUNNER_TEMP/run.json" >/dev/null
           attempt=$(jq -r '.run_attempt' "$RUNNER_TEMP/run.json")
           echo "artifact=amas-front-image-$REQUESTED_SHA-$attempt" >> "$GITHUB_OUTPUT"
+      - name: Checkout verified source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
       - name: Download image from verified run
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
@@ -47,6 +52,10 @@ jobs:
           run-id: ${{ inputs.run_id }}
           name: ${{ steps.source.outputs.artifact }}
           path: ${{ runner.temp }}/amas-image
+      - name: Verify package before loading
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-image" "$REQUESTED_SHA"
       - name: Verify image integrity and architecture
         shell: bash
         env:
@@ -65,3 +74,7 @@ jobs:
           [[ "$(docker image inspect --format '{{.Id}}' "amas-front:ci-$REQUESTED_SHA")" == "$(cat image-id.txt)" ]]
           [[ "$(docker image inspect --format '{{.Architecture}}' "amas-front:ci-$REQUESTED_SHA")" == amd64 ]]
           echo 'Paquete de frontend verificado; este flujo no despliega ni modifica producción.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify loaded image by ID
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-image" "$REQUESTED_SHA" --check-loaded

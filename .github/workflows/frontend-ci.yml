@@ -74,11 +74,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test package verifier
+        run: python3 -m unittest discover -s deploy/ci -p 'test_verificar_imagen.py'
       - name: Download image from this CI attempt
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: amas-front-image-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/amas-front-verify
+      - name: Verify package before loading
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-front-verify" "$GITHUB_SHA"
       - name: Verify source, integrity and image
         shell: bash
         run: |
@@ -94,3 +102,5 @@ jobs:
           docker image load --input image.tar.gz >/dev/null
           [[ "$(docker image inspect --format '{{.Id}}' "amas-front:ci-$GITHUB_SHA")" == "$(cat image-id.txt)" ]]
           [[ "$(docker image inspect --format '{{.Architecture}}' "amas-front:ci-$GITHUB_SHA")" == amd64 ]]
+      - name: Verify loaded image by ID
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-front-verify" "$GITHUB_SHA" --check-loaded
