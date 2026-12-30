@@ -67,3 +67,30 @@ jobs:
           path: ${{ runner.temp }}/amas-front-artifact/
           if-no-files-found: error
           retention-days: 7
+
+  verify_package:
+    name: Verify frontend artifact round trip
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download image from this CI attempt
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: amas-front-image-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amas-front-verify
+      - name: Verify source, integrity and image
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/amas-front-verify"
+          for file in image.tar.gz image.tar.gz.sha256 image-id.txt source-sha.txt; do
+            [[ -f "$file" && ! -L "$file" ]]
+          done
+          [[ "$(cat source-sha.txt)" == "$GITHUB_SHA" ]]
+          [[ "$(cat image.tar.gz.sha256)" =~ ^[0-9a-f]{64}[[:space:]][[:space:]]image\.tar\.gz$ ]]
+          sha256sum --strict --check image.tar.gz.sha256
+          [[ "$(cat image-id.txt)" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker image load --input image.tar.gz >/dev/null
+          [[ "$(docker image inspect --format '{{.Id}}' "amas-front:ci-$GITHUB_SHA")" == "$(cat image-id.txt)" ]]
+          [[ "$(docker image inspect --format '{{.Architecture}}' "amas-front:ci-$GITHUB_SHA")" == amd64 ]]
