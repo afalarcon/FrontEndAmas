@@ -1,0 +1,93 @@
+name: Verificar candidata de frontend
+
+# Preparation only: this workflow cannot connect to or change production.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Ejecución exitosa de CI para un push a main
+        required: true
+        type: string
+      source_sha:
+        description: SHA completo revisado de la versión
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify CI provenance
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED_RUN: ${{ inputs.run_id }}
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          [[ "$REQUESTED_RUN" =~ ^[0-9]+$ && "$REQUESTED_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REQUESTED_RUN" > "$RUNNER_TEMP/run.json"
+          jq -e --arg repo "$GITHUB_REPOSITORY" --arg sha "$REQUESTED_SHA" '
+            .repository.full_name == $repo and .head_repository.full_name == $repo and
+            .head_sha == $sha and .event == "push" and .head_branch == "main" and
+            .path == ".github/workflows/frontend-ci.yml" and .status == "completed" and .conclusion == "success" and
+            (.run_attempt | type == "number" and . >= 1 and floor == .)' "$RUNNER_TEMP/run.json" >/dev/null || exit 1
+          current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$current_main" == "$REQUESTED_SHA" ]] || exit 1
+          attempt=$(jq -r '.run_attempt' "$RUNNER_TEMP/run.json")
+          echo "artifact=amas-front-image-$REQUESTED_SHA-$attempt" >> "$GITHUB_OUTPUT"
+      - name: Checkout verified source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - name: Download image from verified run
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.run_id }}
+          name: ${{ steps.source.outputs.artifact }}
+          path: ${{ runner.temp }}/amas-image
+      - name: Verify package before loading
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-image" "$REQUESTED_SHA"
+      - name: Inspect Docker archive before loading
+        shell: bash
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/amas-image"
+          python3 deploy/ci/verificar_archivo_docker.py "$dir/image.tar.gz" \
+            --service amas-front --source-sha "$REQUESTED_SHA" \
+            --archive-sha "$(cut -d ' ' -f 1 "$dir/image.tar.gz.sha256")" --image-id "$(cat "$dir/image-id.txt")"
+      - name: Verify image integrity and architecture
+        shell: bash
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/amas-image"
+          for file in image.tar.gz image.tar.gz.sha256 image-id.txt source-sha.txt; do
+            [[ -f "$file" && ! -L "$file" ]]
+          done
+          [[ "$(cat source-sha.txt)" == "$REQUESTED_SHA" ]]
+          [[ "$(cat image.tar.gz.sha256)" =~ ^[0-9a-f]{64}[[:space:]][[:space:]]image\.tar\.gz$ ]]
+          sha256sum --strict --check image.tar.gz.sha256
+          [[ "$(cat image-id.txt)" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker image load --input image.tar.gz >/dev/null
+          [[ "$(docker image inspect --format '{{.Id}}' "amas-front:ci-$REQUESTED_SHA")" == "$(cat image-id.txt)" ]]
+          [[ "$(docker image inspect --format '{{.Architecture}}' "amas-front:ci-$REQUESTED_SHA")" == amd64 ]]
+          echo 'Paquete de frontend verificado; este flujo no despliega ni modifica producción.' >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify loaded image by ID
+        env:
+          REQUESTED_SHA: ${{ inputs.source_sha }}
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-image" "$REQUESTED_SHA" --check-loaded

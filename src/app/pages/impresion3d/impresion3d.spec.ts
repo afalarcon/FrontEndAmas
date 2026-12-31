@@ -1,3 +1,4 @@
+import { componentProviders } from '../../../testing/component-providers';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { Impresion3d } from './impresion3d';
@@ -8,6 +9,7 @@ describe('Impresion3d', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
+      providers: componentProviders(),
       imports: [Impresion3d]
     })
     .compileComponents();

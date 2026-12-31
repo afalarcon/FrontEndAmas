@@ -1,0 +1,114 @@
+name: CI independiente de Frontend AMAS
+
+# CI only: no deployment, server access, or production credentials.
+on:
+  pull_request:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: front-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Build and test frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Setup Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Typecheck
+        run: npx tsc -p tsconfig.app.json --noEmit
+      - name: Unit tests
+        run: npm test -- --watch=false --browsers=ChromeHeadless
+      - name: Build
+        run: npm run build -- --no-progress
+
+  package:
+    name: Package tested frontend image
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build image and record integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          tag="amas-front:ci-$GITHUB_SHA"
+          docker build --platform linux/amd64 --tag "$tag" .
+          mkdir -p "$RUNNER_TEMP/amas-front-artifact"
+          docker image save "$tag" | gzip -n > "$RUNNER_TEMP/amas-front-artifact/image.tar.gz"
+          (cd "$RUNNER_TEMP/amas-front-artifact" && sha256sum image.tar.gz > image.tar.gz.sha256)
+          docker image inspect --format '{{.Id}}' "$tag" > "$RUNNER_TEMP/amas-front-artifact/image-id.txt"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/amas-front-artifact/source-sha.txt"
+      - name: Save image for review and promotion
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: amas-front-image-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amas-front-artifact/
+          if-no-files-found: error
+          retention-days: 7
+
+  verify_package:
+    name: Verify frontend artifact round trip
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout tested revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Test package verifier
+        run: python3 -m unittest discover -s deploy/ci -p 'test_*.py'
+      - name: Download image from this CI attempt
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: amas-front-image-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/amas-front-verify
+      - name: Verify package before loading
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-front-verify" "$GITHUB_SHA"
+      - name: Inspect Docker archive before loading
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/amas-front-verify"
+          python3 deploy/ci/verificar_archivo_docker.py "$dir/image.tar.gz" \
+            --service amas-front --source-sha "$GITHUB_SHA" \
+            --archive-sha "$(cut -d ' ' -f 1 "$dir/image.tar.gz.sha256")" --image-id "$(cat "$dir/image-id.txt")"
+      - name: Verify source, integrity and image
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/amas-front-verify"
+          for file in image.tar.gz image.tar.gz.sha256 image-id.txt source-sha.txt; do
+            [[ -f "$file" && ! -L "$file" ]]
+          done
+          [[ "$(cat source-sha.txt)" == "$GITHUB_SHA" ]]
+          [[ "$(cat image.tar.gz.sha256)" =~ ^[0-9a-f]{64}[[:space:]][[:space:]]image\.tar\.gz$ ]]
+          sha256sum --strict --check image.tar.gz.sha256
+          [[ "$(cat image-id.txt)" =~ ^sha256:[0-9a-f]{64}$ ]]
+          docker image load --input image.tar.gz >/dev/null
+          [[ "$(docker image inspect --format '{{.Id}}' "amas-front:ci-$GITHUB_SHA")" == "$(cat image-id.txt)" ]]
+          [[ "$(docker image inspect --format '{{.Architecture}}' "amas-front:ci-$GITHUB_SHA")" == amd64 ]]
+      - name: Verify loaded image by ID
+        run: python3 deploy/ci/verificar_imagen.py "$RUNNER_TEMP/amas-front-verify" "$GITHUB_SHA" --check-loaded

@@ -31,12 +31,12 @@
         >
       </label>
 
-      @if (error) {
-        <p class="formError">{{ error }}</p>
+      @if (error()) {
+        <p class="formError" role="alert">{{ error() }}</p>
       }
 
-      <button type="submit" [disabled]="loginForm.invalid || loading">
-        {{ loading ? 'Ingresando...' : 'Ingresar' }}
+      <button type="submit" [disabled]="loginForm.invalid || loading()">
+        {{ loading() ? 'Ingresando...' : 'Ingresar' }}
       </button>
     </form>
   </section>

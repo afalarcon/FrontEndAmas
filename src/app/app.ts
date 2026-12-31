@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, ChangeDetectionStrategy } from '@angular/core';
 import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { Header } from "./components/header/header";
@@ -9,6 +9,7 @@ import { FloatingWhatsapp } from "./components/floating-whatsapp/floating-whatsa
   selector: 'app-root',
   imports: [RouterOutlet, Header, Footer, FloatingWhatsapp],
   templateUrl: './app.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css'
 })
 export class App {
@@ -23,6 +24,6 @@ export class App {
   }
 
   private setAdminRoute(url: string): void {
-    this.isAdminRoute.set(url.startsWith('/admin'));
+    this.isAdminRoute.set(/^\/configuration(?:[/?#]|$)/.test(url));
   }
 }

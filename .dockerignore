@@ -3,6 +3,13 @@ dist
 .angular
 .git
 .github
+.env
+.env.*
+**/*.dump
+**/*.backup
+**/*.sql.gz
+**/*.pem
+**/*.key
 outputs
 coverage
 .DS_Store
