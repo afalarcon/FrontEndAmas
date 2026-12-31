@@ -7,7 +7,7 @@ RUN npm ci
 COPY . .
 RUN npm run build -- --no-progress
 
-FROM nginx:1.30.9-alpine
+FROM nginx:1.31.0-alpine
 
 ENV AMAS_API_BASE_URL=https://apinet.amaslohaceposible.com/api/v1
 ENV AMAS_WHATSAPP_NUMBER=573233550913
