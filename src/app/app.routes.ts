@@ -10,6 +10,10 @@ import { adminGuard } from './core/admin.guard';
 
 export const routes: Routes = [
   {
+    path: 'crea-tu-combinacion',
+    loadComponent: () => import('./pages/compositor/compositor').then((module) => module.Compositor),
+  },
+  {
     path: '',
     component: Home,
   },
@@ -30,11 +34,11 @@ export const routes: Routes = [
     component: Catalogo,
   },
   {
-    path: 'admin/login',
+    path: 'configuration/login',
     component: AdminLogin,
   },
   {
-    path: 'admin',
+    path: 'configuration',
     component: AdminDashboard,
     canActivate: [adminGuard],
   },

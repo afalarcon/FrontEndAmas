@@ -1,4 +1,4 @@
-import { AfterViewInit, Component } from '@angular/core';
+import { AfterViewInit, Component, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { whatsappUrl } from '../../core/contact.config';
 
@@ -6,6 +6,7 @@ import { whatsappUrl } from '../../core/contact.config';
   selector: 'app-home',
   imports: [RouterLink],
   templateUrl: './home.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './home.css',
 })
 export class Home implements AfterViewInit {

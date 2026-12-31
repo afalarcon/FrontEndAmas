@@ -1,0 +1,239 @@
+<section class="combination-admin" aria-labelledby="combination-admin-title">
+  <header class="panel-header">
+    <div>
+      <h2 id="combination-admin-title">Crea tu combinación</h2>
+      <p>
+        Define los productos con fotografía individual y las presentaciones de empaque que verá el
+        cliente.
+      </p>
+    </div>
+    <button type="button" (click)="load()" [disabled]="loading() || saving()">
+      Actualizar lista
+    </button>
+  </header>
+  <div class="tabs" role="group" aria-label="Opciones de combinación">
+    <button
+      type="button"
+      [class.active]="kind() === 'product'"
+      [disabled]="saving()"
+      (click)="changeKind('product')"
+    >
+      Productos individuales</button
+    ><button
+      type="button"
+      [class.active]="kind() === 'packaging'"
+      [disabled]="saving()"
+      (click)="changeKind('packaging')"
+    >
+      Empaques
+    </button>
+  </div>
+  @if (error()) {
+    <p class="message error" role="alert">{{ error() }}</p>
+  }
+  @if (success()) {
+    <p class="message success" role="status">{{ success() }}</p>
+  }
+  <div class="admin-layout">
+    <div class="option-list" aria-label="Opciones configuradas" [attr.aria-busy]="loading()">
+      @if (loading()) {
+        <p role="status">Cargando configuración…</p>
+      }
+      @for (option of options(); track option.id) {
+        <article class="option-row">
+          <div class="thumb"><app-combination-visual [option]="option" /></div>
+          <div class="row-copy">
+            <strong>{{ option.name }}</strong
+            ><small
+              >{{
+                option.isActive && !productInactive(option) ? 'Publicado' : 'Inactivo / oculto'
+              }}
+              · Orden {{ option.sortOrder }}</small
+            >
+            @if (productInactive(option)) {
+              <small>El producto de origen está inactivo.</small>
+            }
+            <small>{{
+              option.visualMode === 'icon'
+                ? 'Icono sin descarga de imagen'
+                : 'Fotografía individual'
+            }}</small>
+          </div>
+          <div class="row-actions">
+            <button type="button" (click)="edit(option)" [disabled]="saving() || loading()">
+              {{ canWrite() ? 'Editar' : 'Ver' }}
+            </button>
+            @if (canWrite()) {
+              <button
+                type="button"
+                (click)="toggleActive(option)"
+                [disabled]="saving() || loading()"
+              >
+                {{ option.isActive ? 'Inactivar' : 'Activar' }}
+              </button>
+              <button
+                type="button"
+                class="danger"
+                (click)="requestDelete(option)"
+                [disabled]="saving() || loading()"
+              >
+                Eliminar
+              </button>
+            }
+          </div>
+          @if (pendingDelete()?.id === option.id) {
+            <div
+              class="delete-confirmation"
+              role="group"
+              [attr.aria-label]="'Confirmar eliminación de ' + option.name"
+            >
+              <p>
+                ¿Eliminar «{{ option.name }}» del combinador? Se retirará su configuración. El
+                producto y las imágenes del catálogo se conservan. Para ocultarlo temporalmente, usa
+                Inactivar.
+              </p>
+              <button type="button" class="danger" (click)="confirmDelete()" [disabled]="saving()">
+                Confirmar eliminación
+              </button>
+              <button type="button" (click)="pendingDelete.set(null)" [disabled]="saving()">
+                Cancelar
+              </button>
+            </div>
+          }
+        </article>
+      } @empty {
+        @if (!loading()) {
+          <p>Aún no hay opciones configuradas en esta sección.</p>
+        }
+      }
+      <div class="pagination">
+        <button
+          type="button"
+          [disabled]="page() <= 1 || loading() || saving()"
+          (click)="load(page() - 1)"
+        >
+          Anterior</button
+        ><span>Página {{ page() }}</span
+        ><button
+          type="button"
+          [disabled]="!more() || loading() || saving()"
+          (click)="load(page() + 1)"
+        >
+          Siguiente
+        </button>
+      </div>
+    </div>
+    <form class="option-form" (ngSubmit)="save()">
+      <h3>
+        {{
+          editing
+            ? 'Editar configuración'
+            : kind() === 'product'
+              ? 'Agregar producto para combinar'
+              : 'Agregar empaque'
+        }}
+      </h3>
+      <fieldset [disabled]="!canWrite() || saving()">
+        @if (kind() === 'product') {
+          <app-searchable-select id="combination-product" label="Producto del catálogo"
+            placeholder="Buscar por nombre, SKU o número" name="productId" [(ngModel)]="form.productId"
+            [options]="productOptions()" [disabled]="!!editing || !canWrite() || saving()" required />
+          <p class="help">
+            Las fotos del combinador son independientes del catálogo.
+          </p>
+        } @else {
+          <label
+            >Nombre del empaque<input
+              name="name"
+              [(ngModel)]="form.name"
+              maxlength="140"
+              required
+              placeholder="Ejemplo: caja kraft con tapa"
+          /></label>
+          <app-searchable-select id="combination-packaging" label="Tipo de empaque"
+            name="packagingType" [(ngModel)]="form.packagingType" [options]="packagingTypes"
+            [disabled]="!canWrite() || saving()" />
+          <app-searchable-select id="combination-visual" label="Presentación"
+            name="visualMode" [(ngModel)]="form.visualMode" (ngModelChange)="setVisualMode()"
+            [options]="visualModes" [disabled]="!canWrite() || saving()" />
+        }
+        @if (form.visualMode === 'icon') {
+          <app-searchable-select id="combination-icon" label="Icono" name="icon"
+            [(ngModel)]="form.icon" [options]="icons" [disabled]="!canWrite() || saving()" />
+          <p class="help">Esta presentación no descarga una fotografía en la página del cliente.</p>
+        } @else if (form.kind === 'product') {
+          <label>Fotos del producto · {{ photos().length }} de {{ maxPhotos }}
+            <input type="file" multiple accept="image/png,image/jpeg,image/webp"
+              (change)="addPhotos($event)" [disabled]="preparing() || photos().length >= maxPhotos" />
+          </label>
+          <p class="help">Selecciona varias fotos PNG, JPEG o WEBP de hasta 10 MB cada una. La primera será la portada.</p>
+          @if (preparing()) { <p role="status">Preparando las fotos…</p> }
+          <ol class="gallery" aria-label="Fotos del combinador">
+            @for (photo of photos(); track photo.id; let i = $index) {
+              <li>
+                <img [src]="photoUrl(photo.url)" [alt]="'Foto ' + (i + 1)" />
+                <div>
+                  @if (i === 0) { <strong>Portada</strong> }
+                  @else { <button type="button" (click)="movePhoto(i, 0)">Hacer portada</button> }
+                  <div class="gallery-actions">
+                    <button type="button" [disabled]="$first" [attr.aria-label]="'Subir foto ' + (i+1)" (click)="movePhoto(i, i-1)">↑</button>
+                    <button type="button" [disabled]="$last" [attr.aria-label]="'Bajar foto ' + (i+1)" (click)="movePhoto(i, i+1)">↓</button>
+                    <button type="button" [attr.aria-label]="'Quitar foto ' + (i+1)" (click)="removePhoto(photo)">Quitar</button>
+                  </div>
+                </div>
+              </li>
+            }
+          </ol>
+          <p class="help">Los cambios se aplican al guardar. Para publicar, conserva al menos una foto.</p>
+        } @else {
+          <label
+            >{{ editing?.imageUrl ? 'Reemplazar imagen individual' : 'Imagen individual'
+            }}<input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              (change)="selectImage($event)"
+              [disabled]="preparing()"
+          /></label>
+          <p class="help">
+            PNG, JPEG o WEBP. Se optimiza a un máximo de 600 px y 2 MB. Preferiblemente sin fondo y
+            con un solo producto visible.
+          </p>
+          @if (preparing()) {
+            <p role="status">Preparando imagen ligera…</p>
+          }
+        }
+        <div class="image-preview" aria-label="Vista previa de la opción">
+          <app-combination-visual [option]="previewOption()" />
+        </div>
+        <label
+          >Orden de aparición<input
+            type="number"
+            name="sortOrder"
+            min="0"
+            max="100000"
+            [(ngModel)]="form.sortOrder"
+            required
+        /></label>
+        <label class="check"
+          ><input type="checkbox" name="isActive" [(ngModel)]="form.isActive" /> Publicar en el
+          combinador</label
+        >
+        <p class="help">
+          Desmarca para ocultar la opción sin eliminarla. Un producto solo será visible si también
+          está activo en el catálogo.
+        </p>
+        <div class="form-actions">
+          <button type="submit" class="primary" [disabled]="preparing() || saving()">
+            {{ saving() ? 'Guardando…' : 'Guardar configuración' }}</button
+          ><button type="button" (click)="resetForm()">Nueva opción</button>
+        </div>
+      </fieldset>
+      @if (!canWrite()) {
+        <p class="help">
+          Tu rol permite consultar esta configuración. Para guardar se requiere el permiso de
+          actualizar contenido.
+        </p>
+      }
+    </form>
+  </div>
+</section>

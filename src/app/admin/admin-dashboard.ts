@@ -1,6 +1,8 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { AdminCombinations } from './admin-combinations';
+import { AdminOrders } from './admin-orders';
 import { catchError, forkJoin, of } from 'rxjs';
 import { AuthService } from '../core/auth.service';
 import { AdminApiService } from '../core/admin-api.service';
@@ -32,7 +34,7 @@ import {
   SupplierPayload,
 } from '../core/api.types';
 
-type AdminTab = 'overview' | 'products' | 'inventory' | 'suppliers' | 'categories' | 'content' | 'images' | 'users';
+type AdminTab = 'overview' | 'orders' | 'products' | 'inventory' | 'suppliers' | 'categories' | 'content' | 'combinations' | 'images' | 'users';
 type InventorySection = 'stock' | 'invoices';
 type ToastType = 'success' | 'error' | 'info';
 type ImageSelector = 'category' | 'product' | 'associate' | null;
@@ -61,8 +63,9 @@ const INVENTORY_SECTION_KEY = 'amas_admin_inventory_section';
 
 @Component({
   selector: 'app-admin-dashboard',
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AdminCombinations, AdminOrders],
   templateUrl: './admin-dashboard.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './admin-dashboard.css',
 })
 export class AdminDashboard implements OnDestroy, OnInit {
@@ -70,11 +73,13 @@ export class AdminDashboard implements OnDestroy, OnInit {
   readonly movementPageSize = 8;
   readonly menuAccessOptions: AdminMenuAccess[] = [
     { tab: 'overview', label: 'Resumen', permissions: [] },
+    { tab: 'orders', label: 'Pedidos', permissions: ['admin.full_access'] },
     { tab: 'products', label: 'Productos', permissions: ['products.read'] },
     { tab: 'inventory', label: 'Kardex', permissions: ['inventory.read', 'inventory.invoices.read'] },
     { tab: 'suppliers', label: 'Proveedores', permissions: ['suppliers.read'] },
     { tab: 'categories', label: 'Categorías', permissions: ['categories.read'] },
     { tab: 'content', label: 'Landing', permissions: ['content.read'] },
+    { tab: 'combinations', label: 'Combinador', permissions: ['content.read'] },
     { tab: 'images', label: 'Imágenes', permissions: ['images.read'] },
     { tab: 'users', label: 'Usuarios', permissions: ['users.read'] },
   ];
@@ -83,6 +88,7 @@ export class AdminDashboard implements OnDestroy, OnInit {
     localStorage.getItem(INVENTORY_SECTION_KEY),
   );
   sidebarCollapsed = false;
+  mobileMenuOpen = false;
   userMenuOpen = false;
   products: Product[] = [];
   inventoryItems: InventoryItem[] = [];
@@ -96,6 +102,9 @@ export class AdminDashboard implements OnDestroy, OnInit {
   roles: AdminRole[] = [];
   permissions: Permission[] = [];
   loading = false;
+  dashboardLoaded = false;
+  dashboardUpdatedAt: Date | null = null;
+  inventoryAlertFilter: 'all' | 'out' | 'low' = 'all';
   saving = false;
   error = '';
   toast: AdminToast | null = null;
@@ -198,30 +207,75 @@ export class AdminDashboard implements OnDestroy, OnInit {
     return this.products.filter((product) => product.isActive).length;
   }
 
-  get inventoryValue(): number {
-    return this.products.reduce((total, product) => total + Number(product.price || 0), 0);
+  get activeInventoryItems(): InventoryItem[] {
+    return this.inventoryItems.filter(item => item.isActive);
   }
 
-  get inventoryStockValue(): number {
-    return this.inventoryItems.reduce((total, item) => total + Number(item.currentStock || 0), 0);
+  get outOfStockItems(): number {
+    return this.activeInventoryItems.filter(item => item.currentStock <= 0).length;
   }
 
   get lowStockItems(): number {
-    return this.inventoryItems.filter((item) => item.isBelowMinimum).length;
+    return this.activeInventoryItems.filter(item => item.isBelowMinimum).length;
   }
 
-  get stockReportByType(): StockReportByType[] {
-    return ['Product', 'Supply', 'Element'].map((type) => {
-      const items = this.inventoryItems.filter((item) => item.type === type);
+  get inventoryAlerts(): InventoryItem[] {
+    return this.activeInventoryItems
+      .filter(item => item.isBelowMinimum)
+      .slice()
+      .sort((a, b) => Number(a.currentStock > 0) - Number(b.currentStock > 0) || a.name.localeCompare(b.name));
+  }
 
-      return {
-        type,
-        label: this.inventoryTypeLabel(type),
-        items: items.length,
-        stock: items.reduce((total, item) => total + Number(item.currentStock || 0), 0),
-        lowStock: items.filter((item) => item.isBelowMinimum).length,
-      };
-    });
+  get stockAttentionItems(): number {
+    return this.inventoryAlerts.filter(item => item.currentStock > 0).length;
+  }
+
+  get healthyStockItems(): number {
+    return this.activeInventoryItems.length - this.inventoryAlerts.length;
+  }
+
+  get healthyStockPercent(): number {
+    const total = this.activeInventoryItems.length;
+    return total ? Math.round((this.healthyStockItems / total) * 100) : 0;
+  }
+
+  get nonEmptyStockPercent(): number {
+    const total = this.activeInventoryItems.length;
+    return total ? Math.round(((total - this.outOfStockItems) / total) * 100) : 0;
+  }
+
+  get filteredInventoryAlerts(): InventoryItem[] {
+    const alerts = this.inventoryAlerts;
+    if (this.inventoryAlertFilter === 'out') return alerts.filter(item => item.currentStock <= 0);
+    if (this.inventoryAlertFilter === 'low') return alerts.filter(item => item.currentStock > 0);
+    return alerts;
+  }
+
+  get inventoryTypeBreakdown(): { label: string; count: number; percent: number }[] {
+    const items = this.activeInventoryItems;
+    return [
+      { label: 'Productos', count: items.filter(item => item.type === 'Product').length },
+      { label: 'Insumos', count: items.filter(item => item.type === 'Supply').length },
+      { label: 'Elementos', count: items.filter(item => item.type === 'Element').length },
+      { label: 'Otros', count: items.filter(item => !['Product', 'Supply', 'Element'].includes(item.type)).length },
+    ].filter(group => group.count > 0).map(group => ({ ...group, percent: items.length ? group.count / items.length * 100 : 0 }));
+  }
+
+  openInventoryInvoices(): void {
+    if (!this.canAccessInventoryInvoices()) return;
+    this.activeTab = 'inventory';
+    this.activateInventorySection('invoices');
+  }
+
+  get pendingInvoiceCount(): number {
+    return this.invoiceImports.filter(invoice => !['Confirmed', 'Cancelled'].includes(invoice.status)).length;
+  }
+
+  showInventoryItem(itemId: string): void {
+    if (!this.canAccessInventoryStock()) return;
+    this.activeTab = 'inventory';
+    this.activeInventorySection = 'stock';
+    this.selectInventoryItem(itemId);
   }
 
   get selectedInventoryItem(): InventoryItem | null {
@@ -352,7 +406,7 @@ export class AdminDashboard implements OnDestroy, OnInit {
 
     forkJoin({
       products: this.api.products(),
-      inventoryItems: this.api.inventoryItems(),
+      inventoryItems: this.canAccessInventoryStock() || this.canAccessInventoryInvoices() ? this.api.inventoryItems() : of([]),
       invoiceImports: this.canAccessInventoryInvoices() ? this.api.invoiceImports() : of([]),
       invoiceExtractorStatus: this.canAccessInventoryInvoices()
         ? this.api.invoiceExtractorStatus().pipe(catchError(() => of(null)))
@@ -366,6 +420,8 @@ export class AdminDashboard implements OnDestroy, OnInit {
     }).subscribe({
       next: ({ products, inventoryItems, invoiceImports, invoiceExtractorStatus, suppliers, categories, configurations, users, roles, permissions }) => {
         this.products = products;
+        this.dashboardLoaded = true;
+        this.dashboardUpdatedAt = new Date();
         this.inventoryItems = inventoryItems;
         this.invoiceImports = invoiceImports;
         this.invoiceExtractorStatus = invoiceExtractorStatus;
@@ -1485,6 +1541,7 @@ export class AdminDashboard implements OnDestroy, OnInit {
       return;
     }
 
+    this.mobileMenuOpen = false;
     if (tab === 'inventory') {
       this.openInventoryTab();
       return;

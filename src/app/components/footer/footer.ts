@@ -1,4 +1,4 @@
-import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
+import { AfterViewInit, Component, ElementRef, ViewChild, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ContactService } from '../../core/contact.service';
 import { ContactRequestPayload } from '../../core/api.types';
@@ -28,6 +28,7 @@ type ContactStatus = 'idle' | 'sending' | 'success' | 'error';
   selector: 'app-footer',
   imports: [FormsModule],
   templateUrl: './footer.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './footer.css',
 })
 export class Footer implements AfterViewInit {

@@ -1,0 +1,29 @@
+<div class="select-wrap" (focusout)="onFocusOut($event)">
+  <label [for]="id">{{ label }}</label>
+  <div class="field">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+    </svg>
+    <input [id]="id" role="combobox" autocomplete="off" enterkeyhint="search"
+      [value]="query" [disabled]="disabled" [placeholder]="placeholder"
+      [attr.aria-expanded]="open" [attr.aria-controls]="open ? id + '-list' : null"
+      aria-autocomplete="list" [attr.aria-describedby]="id + '-status'"
+      [attr.aria-activedescendant]="open && activeIndex >= 0 ? id + '-option-' + activeIndex : null"
+      (focus)="show()" (click)="show()" (input)="search($event)" (keydown)="onKeydown($event)" />
+    <span aria-hidden="true" [class.up]="open">⌄</span>
+  </div>
+  <div [id]="id + '-status'" class="sr-only" role="status" aria-live="polite">
+    {{ open ? filtered.length + ' resultados. Usa las flechas y Enter para elegir.' : placeholder }}
+  </div>
+  @if (open) {
+    <div #list [id]="id + '-list'" role="listbox" [attr.aria-label]="label" class="options">
+      @for (option of filtered; track option.id; let i = $index) {
+        <div role="option" [id]="id + '-option-' + i" [attr.aria-selected]="option.id === value"
+          [class.active]="i === activeIndex" (mousedown)="$event.preventDefault()" (click)="choose(option)">
+          {{ option.name }}
+          @if (option.detail) { <small>{{ option.detail }}</small> }
+        </div>
+      } @empty { <div class="empty">Sin resultados</div> }
+    </div>
+  }
+</div>

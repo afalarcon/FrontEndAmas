@@ -6,12 +6,16 @@
         <p>Administración</p>
       </div>
 
-      <button type="button" class="iconButton" (click)="toggleSidebar()" aria-label="Contraer menú">
+      <button type="button" class="iconButton desktopMenuToggle" (click)="toggleSidebar()" [attr.aria-label]="sidebarCollapsed ? 'Ampliar menú' : 'Contraer menú'">
         {{ sidebarCollapsed ? '→' : '←' }}
+      </button>
+      <button type="button" class="mobileMenuToggle" (click)="mobileMenuOpen = !mobileMenuOpen"
+        [attr.aria-expanded]="mobileMenuOpen" aria-controls="admin-navigation">
+        {{ mobileMenuOpen ? 'Cerrar menú' : 'Menú' }} <span aria-hidden="true">{{ mobileMenuOpen ? '✕' : '☰' }}</span>
       </button>
     </div>
 
-    <nav class="sidebarNav">
+    <nav id="admin-navigation" class="sidebarNav" [class.mobileOpen]="mobileMenuOpen" aria-label="Administración">
       @for (item of menuAccessOptions; track item.tab) {
         @if (canAccess(item.tab)) {
           <button type="button" [class.active]="activeTab === item.tab" (click)="activateTab(item.tab)">
@@ -56,59 +60,83 @@
     }
 
     @if (activeTab === 'overview') {
-      <section class="metricsGrid">
-        <article>
-          <span>Productos</span>
-          <strong>{{ products.length }}</strong>
-        </article>
-        <article>
-          <span>Activos</span>
-          <strong>{{ activeProducts }}</strong>
-        </article>
-        <article>
-          <span>Categorías</span>
-          <strong>{{ categories.length }}</strong>
-        </article>
-        <article>
-          <span>Stock bajo</span>
-          <strong>{{ lowStockItems }}</strong>
-        </article>
-        <article>
-          <span>Usuarios</span>
-          <strong>{{ users.length }}</strong>
-        </article>
-        <article>
-          <span>Valor base</span>
-          <strong>{{ inventoryValue | currency:'COP':'symbol-narrow':'1.0-0' }}</strong>
-        </article>
-      </section>
-
-      <section class="workPanel">
-        <div class="panelTitle">
-          <h2>Estado del administrador</h2>
-          <p>El panel ya separa la gestión interna de la landing pública y consume los endpoints de la API.</p>
-        </div>
-
-        <div class="stockReport">
-          @for (report of stockReportByType; track report.type) {
-            <article>
-              <span>{{ report.label }}</span>
-              <strong>{{ report.stock | number:'1.0-2' }}</strong>
-              <small>{{ report.items }} ítems · {{ report.lowStock }} en stock bajo</small>
-            </article>
+      @if (!dashboardLoaded) {
+        <section class="workPanel" role="status">
+          {{ loading ? 'Cargando el resumen...' : 'No se pudo cargar el resumen. Usa Actualizar para intentar de nuevo.' }}
+        </section>
+      } @else {
+      <div class="inventoryDashboard">
+        <div class="overviewIntro">
+          <div>
+            <span class="overviewEyebrow">CENTRO DE CONTROL</span>
+            <h2>Tu inventario, más claro.</h2>
+            <p>Una vista rápida de lo que tienes y lo que necesita atención.</p>
+          </div>
+          @if (dashboardUpdatedAt) {
+            <div class="lastUpdated"><span class="liveDot"></span> Actualizado {{ dashboardUpdatedAt | date:'dd/MM/yyyy · HH:mm' }}</div>
           }
         </div>
 
-        <div class="roadmap">
-          <span>Login JWT</span>
-          <span>CRUD productos</span>
-          <span>Kardex inventario</span>
-          <span>CRUD categorías</span>
-          <span>Contenido landing</span>
-          <span>Upload imágenes</span>
-          <span>Usuarios y roles</span>
-        </div>
-      </section>
+        <section class="overviewMetrics" aria-label="Resumen del negocio">
+          @if (canAccessInventoryStock()) {
+            <article class="overviewMetric metricTotal"><span class="metricIcon" aria-hidden="true">◈</span><span>Artículos activos</span><strong>{{ activeInventoryItems.length }}</strong><small>Referencias en inventario</small></article>
+            <article class="overviewMetric metricOut"><span class="metricIcon" aria-hidden="true">!</span><span>Agotados</span><strong>{{ outOfStockItems }}</strong><small>Sin existencia disponible</small></article>
+            <article class="overviewMetric metricLow"><span class="metricIcon" aria-hidden="true">↘</span><span>En mínimo o menos</span><strong>{{ lowStockItems }}</strong><small>Incluye los agotados</small></article>
+          }
+          @if (canAccessInventoryInvoices()) {
+            <article class="overviewMetric metricInvoice"><span class="metricIcon" aria-hidden="true">▤</span><span>Facturas pendientes</span><strong>{{ pendingInvoiceCount }}</strong><small>Por completar o revisar</small><button type="button" (click)="openInventoryInvoices()">Revisar facturas <span aria-hidden="true">→</span></button></article>
+          }
+          <article class="overviewMetric metricProducts"><span class="metricIcon" aria-hidden="true">◇</span><span>Productos activos</span><strong>{{ activeProducts }}</strong><small>En el catálogo</small></article>
+        </section>
+
+        @if (canAccessInventoryStock()) {
+          <div class="overviewInsights">
+            <section class="insightPanel healthPanel" aria-labelledby="stock-health-title">
+              <div class="insightHeading"><div><span class="sectionKicker">ESTADO GENERAL</span><h3 id="stock-health-title">Salud del inventario</h3><p>Artículos activos según su mínimo configurado.</p></div><span class="panelGlyph" aria-hidden="true">◉</span></div>
+              @if (activeInventoryItems.length) {
+                <div class="healthContent">
+                  <div class="healthDonut" [style.--healthy-percent]="healthyStockPercent + '%'" [style.--nonempty-percent]="nonEmptyStockPercent + '%'" role="img" [attr.aria-label]="healthyStockPercent + '% de artículos por encima del mínimo'"><div><strong>{{ healthyStockPercent }}<small>%</small></strong><span>sobre mínimo</span></div></div>
+                  <div class="healthLegend">
+                    <div><span class="legendDot healthy"></span><span>Sobre el mínimo</span><strong>{{ healthyStockItems }}</strong></div>
+                    <div><span class="legendDot low"></span><span>En mínimo, con existencia</span><strong>{{ stockAttentionItems }}</strong></div>
+                    <div><span class="legendDot out"></span><span>Agotados</span><strong>{{ outOfStockItems }}</strong></div>
+                  </div>
+                </div>
+              } @else { <p class="dashboardEmpty">Aún no hay artículos activos para analizar.</p> }
+            </section>
+            <section class="insightPanel typesPanel" aria-labelledby="inventory-types-title">
+              <div class="insightHeading"><div><span class="sectionKicker">COMPOSICIÓN</span><h3 id="inventory-types-title">¿Qué hay en inventario?</h3><p>Distribución por tipo de artículo activo.</p></div><span class="panelGlyph" aria-hidden="true">▥</span></div>
+              <div class="typeBreakdown">
+                @for (group of inventoryTypeBreakdown; track group.label) {
+                  <div class="typeRow"><div><span>{{ group.label }}</span><strong>{{ group.count }} <small>artículos</small></strong></div><div class="typeTrack"><span [style.width.%]="group.percent"></span></div></div>
+                } @empty { <p class="dashboardEmpty">Agrega artículos para ver la distribución.</p> }
+              </div>
+            </section>
+          </div>
+
+          <section class="attentionSection" aria-labelledby="inventory-alerts-title">
+            <div class="attentionHeader"><div><span class="sectionKicker">PRIORIDADES</span><h3 id="inventory-alerts-title">Inventario que requiere atención</h3><p>Revisa primero las existencias agotadas o cercanas al mínimo.</p></div><button type="button" class="overviewLink" (click)="openInventoryTab()">Abrir Kardex <span aria-hidden="true">→</span></button></div>
+            <div class="alertFilters" aria-label="Filtrar artículos que requieren atención">
+              <button type="button" [class.selected]="inventoryAlertFilter === 'all'" [attr.aria-pressed]="inventoryAlertFilter === 'all'" (click)="inventoryAlertFilter = 'all'">Todos <span>{{ inventoryAlerts.length }}</span></button>
+              <button type="button" [class.selected]="inventoryAlertFilter === 'out'" [attr.aria-pressed]="inventoryAlertFilter === 'out'" (click)="inventoryAlertFilter = 'out'">Agotados <span>{{ outOfStockItems }}</span></button>
+              <button type="button" [class.selected]="inventoryAlertFilter === 'low'" [attr.aria-pressed]="inventoryAlertFilter === 'low'" (click)="inventoryAlertFilter = 'low'">En mínimo <span>{{ stockAttentionItems }}</span></button>
+            </div>
+            <div class="alertCards">
+              @for (item of filteredInventoryAlerts.slice(0, 6); track item.id) {
+                <article class="alertCard"><div class="alertCardTop"><span class="itemMonogram" aria-hidden="true">{{ item.name.charAt(0).toUpperCase() }}</span><span class="alertBadge" [class.isOut]="item.currentStock <= 0"><span aria-hidden="true">●</span> {{ item.currentStock <= 0 ? 'Agotado' : 'En mínimo' }}</span></div><h4>{{ item.name }}</h4><p class="itemSku">{{ item.sku || 'Sin SKU' }}</p><div class="stockValues"><div><span>Existencia</span><strong>{{ item.currentStock | number:'1.0-3' }} <small>{{ item.unit }}</small></strong></div><div><span>Mínimo</span><strong>{{ item.minimumStock | number:'1.0-3' }} <small>{{ item.unit }}</small></strong></div></div><button type="button" class="itemAction" (click)="showInventoryItem(item.id)">Ver movimientos <span aria-hidden="true">↗</span></button></article>
+              } @empty { <p class="dashboardEmpty alertEmpty">{{ inventoryAlertFilter === 'all' ? 'No hay artículos activos que requieran atención.' : 'No hay artículos en este estado.' }}</p> }
+            </div>
+            @if (filteredInventoryAlerts.length > 6) { <p class="moreAlerts">Mostrando 6 de {{ filteredInventoryAlerts.length }} artículos. <button type="button" (click)="openInventoryTab()">Ver todos en Kardex →</button></p> }
+          </section>
+        } @else {
+          <section class="insightPanel"><p class="dashboardEmpty">El inventario está disponible para usuarios con permiso de consulta.</p></section>
+        }
+      </div>
+      }
+    }
+
+    @if (activeTab === 'orders') {
+      <app-admin-orders [users]="users" (inventoryChanged)="refresh()"></app-admin-orders>
     }
 
     @if (activeTab === 'products') {
@@ -210,7 +238,7 @@
               <p>Control de existencias, entradas y salidas para productos, insumos y elementos.</p>
             </div>
 
-            <button type="button" class="primaryButton" (click)="openInventoryItemModal()">Crear ítem</button>
+            @if (hasPermission('admin.full_access')) { <button type="button" class="primaryButton" (click)="openInventoryItemModal()">Crear ítem</button> }
           </div>
 
           <div class="inventorySummary">
@@ -223,8 +251,8 @@
               <strong>{{ lowStockItems }}</strong>
             </article>
             <article>
-              <span>Unidades totales</span>
-              <strong>{{ inventoryStockValue | number:'1.0-2' }}</strong>
+              <span>Agotados</span>
+              <strong>{{ outOfStockItems }}</strong>
             </article>
           </div>
 
@@ -273,7 +301,7 @@
                     </td>
                     <td class="rowActions">
                       <button type="button" (click)="selectInventoryItem(item.id)">Kardex</button>
-                      <button type="button" (click)="editInventoryItem(item)" [disabled]="!!pendingAction">Editar</button>
+                      @if (hasPermission('admin.full_access')) { <button type="button" (click)="editInventoryItem(item)" [disabled]="!!pendingAction">Editar</button> }
                     </td>
                   </tr>
                 } @empty {
@@ -315,7 +343,7 @@
                 type="button"
                 class="ghostButton"
                 (click)="openInventoryMovementModal('Entry')"
-                [disabled]="!selectedInventoryItemId || !!pendingAction"
+                [disabled]="!selectedInventoryItemId || !!pendingAction || !hasPermission('admin.full_access')"
               >
                 Entrada
               </button>
@@ -323,7 +351,7 @@
                 type="button"
                 class="ghostButton"
                 (click)="openInventoryMovementModal('Exit')"
-                [disabled]="!selectedInventoryItemId || !!pendingAction"
+                [disabled]="!selectedInventoryItemId || !!pendingAction || !hasPermission('admin.full_access')"
               >
                 Salida
               </button>
@@ -776,6 +804,14 @@
       </section>
     }
 
+    @if (activeTab === 'combinations') {
+      @defer (on immediate) {
+        <app-admin-combinations [products]="products" />
+      } @placeholder {
+        <p role="status">Cargando administración del combinador…</p>
+      }
+    }
+
     @if (activeTab === 'content') {
       <section class="workPanel tablePanel" [class.isBusy]="!!pendingAction || loading">
         <div class="panelHeader">
@@ -1108,7 +1144,7 @@
               <p>Administradores que podrán ingresar al dashboard con permisos por rol.</p>
             </div>
 
-            @if (hasPermission('users.create')) {
+            @if (hasPermission('admin.full_access')) {
               <button type="button" class="primaryButton" (click)="openUserModal()">Crear usuario</button>
             }
           </div>
@@ -1149,7 +1185,7 @@
                       </span>
                     </td>
                     <td class="rowActions">
-                      @if (hasPermission('users.update')) {
+                      @if (hasPermission('admin.full_access')) {
                         <button type="button" (click)="editUser(user)" [disabled]="!!pendingAction">Editar</button>
                       }
                     </td>
@@ -1171,7 +1207,7 @@
               <p>Define grupos de permisos para controlar menús y acciones.</p>
             </div>
 
-            @if (hasPermission('roles.create')) {
+            @if (hasPermission('admin.full_access')) {
               <button type="button" class="primaryButton" (click)="openRoleModal()">Crear rol</button>
             }
           </div>
@@ -1202,7 +1238,7 @@
                       </div>
                     </td>
                     <td class="rowActions">
-                      @if (hasPermission('roles.update')) {
+                      @if (hasPermission('admin.full_access')) {
                         <button type="button" (click)="editRole(role)" [disabled]="!!pendingAction">Editar</button>
                       }
                     </td>

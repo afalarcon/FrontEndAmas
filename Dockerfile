@@ -1,4 +1,4 @@
-FROM node:22-alpine AS build
+FROM node:22.24.0-alpine AS build
 WORKDIR /app
 
 COPY package*.json ./
@@ -7,9 +7,9 @@ RUN npm ci
 COPY . .
 RUN npm run build -- --no-progress
 
-FROM nginx:1.27-alpine
+FROM nginx:1.30.9-alpine
 
-ENV AMAS_API_BASE_URL=https://apinet.amaslohaceposible.cloud/api/v1
+ENV AMAS_API_BASE_URL=https://apinet.amaslohaceposible.com/api/v1
 ENV AMAS_WHATSAPP_NUMBER=573233550913
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
